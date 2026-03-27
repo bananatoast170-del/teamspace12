@@ -36,13 +36,14 @@
     const { useState, useEffect, useRef, createContext, useContext } = React;
 
     // ⬇️⬇️⬇️ פה אתה שם את המפתחות של הפיירבייס שלך! ⬇️⬇️⬇️
-     apiKey: "AIzaSyABSRswVl1lHbzHkg5NYxAjpeNyTTn_qHI",
-     authDomain: "teamspace-b4071.firebaseapp.com",
-     projectId: "teamspace-b4071",
-     storageBucket: "teamspace-b4071.firebasestorage.app",
-     messagingSenderId: "1027482289330",
-     appId: "1:1027482289330:web:4d315ad0e3cdb2000675ab",
-     measurementId: "G-42XD6QS8WJ"
+    let firebaseConfig = {
+      apiKey: "AIzaSyABSRswVl1lHbzHkg5NYxAjpeNyTTn_qHI",
+      authDomain: "teamspace-b4071.firebaseapp.com",
+      projectId: "teamspace-b4071",
+      storageBucket: "teamspace-b4071.firebasestorage.app",
+      messagingSenderId: "1027482289330",
+      appId: "1:1027482289330:web:4d315ad0e3cdb2000675ab",
+      measurementId: "G-42XD6QS8WJ"
     };
 
     if (typeof __firebase_config !== 'undefined') {
