@@ -18,43 +18,38 @@
     ::-webkit-scrollbar-thumb { background-color: rgba(156, 163, 175, 0.5); border-radius: 20px; }
   </style>
 
-  <!-- React & Babel (כדי שהקוד יעבוד בלי התקנות) -->
+  <!-- React & Babel -->
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
-  <!-- Firebase (גרסה שעובדת ישר מהדפדפן) -->
+  <!-- Firebase -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 </head>
 <body class="bg-gray-50 text-gray-800 transition-colors duration-300">
   
-  <!-- פה האתר שלנו יצויר -->
   <div id="root"></div>
 
-  <!-- קוד האתר -->
   <script type="text/babel">
     const { useState, useEffect, useRef, createContext, useContext } = React;
 
-    // ⬇️⬇️⬇️ פה אתה שם את המפתחות של הפיירבייס שלך (לפני שאתה שומר בגיטהאב)! ⬇️⬇️⬇️
-    let firebaseConfig = {
-      apiKey: "AIzaSyABSRswVl1lHbzHkg5NYxAjpeNyTTn_qHI",
-      authDomain: "teamspace-b4071.firebaseapp.com",
-      projectId: "teamspace-b4071",
-      storageBucket: "teamspace-b4071.firebasestorage.app",
-      messagingSenderId: "1027482289330",
-      appId: "1:1027482289330:web:4d315ad0e3cdb2000675ab",
-      measurementId: "G-42XD6QS8WJ"
+    // ⬇️⬇️⬇️ פה אתה שם את המפתחות של הפיירבייס שלך! ⬇️⬇️⬇️
+    apiKey: "AIzaSyABSRswVl1lHbzHkg5NYxAjpeNyTTn_qHI",
+    authDomain: "teamspace-b4071.firebaseapp.com",
+    projectId: "teamspace-b4071",
+    storageBucket: "teamspace-b4071.firebasestorage.app",
+    messagingSenderId: "1027482289330",
+    appId: "1:1027482289330:web:4d315ad0e3cdb2000675ab",
+    measurementId: "G-42XD6QS8WJ"
     };
 
-    // תיקון למניעת קריסה בתצוגה המקדימה במערכת (Canvas)
     if (typeof __firebase_config !== 'undefined') {
       firebaseConfig = JSON.parse(__firebase_config);
     }
     // ⬆️⬆️⬆️ עד לפה ⬆️⬆️⬆️
 
-    // אתחול פיירבייס
     firebase.initializeApp(firebaseConfig);
     const auth = firebase.auth();
     const db = firebase.firestore();
@@ -98,7 +93,14 @@
         dm: "הודעה פרטית",
         main: "ראשי",
         uploading: "מעלה...",
-        changePic: "החלף תמונה"
+        changePic: "החלף תמונה",
+        deleteGlobalTitle: "מחיקת החברה לצמיתות",
+        deleteGlobalDesc: "אזהרה! פעולה זו תמחק את החברה לחלוטין. אנא הקלד את סיסמת החברה לאישור המחיקה:",
+        removeLocalTitle: "הסרת החברה מהרשימה",
+        removeLocalDesc: "האם אתה בטוח שברצונך להסיר את החברה מהרשימה שלך? הקלד סיסמה לאישור:",
+        errorAdminOnly: "שגיאה: רק מנהל יכול למחוק את החברה לצמיתות.",
+        errorPass: "סיסמה שגויה.",
+        confirmAction: "אשר ומחק"
       },
       en: {
         loading: "Loading...",
@@ -127,7 +129,7 @@
         members: "Members",
         typeMsg: "Type a message...",
         deleteConfirmTitle: "Delete Item",
-        deleteConfirmText: "Delete",
+        deleteConfirmText: "Are you sure you want to delete",
         delete: "Delete",
         language: "Language",
         theme: "Theme",
@@ -136,7 +138,14 @@
         dm: "Direct Message",
         main: "Main",
         uploading: "Uploading...",
-        changePic: "Change Pic"
+        changePic: "Change Pic",
+        deleteGlobalTitle: "Delete Workspace Permanently",
+        deleteGlobalDesc: "WARNING! This action will completely delete the workspace. Enter password to confirm:",
+        removeLocalTitle: "Remove Workspace",
+        removeLocalDesc: "Are you sure you want to remove this workspace from your list? Enter password:",
+        errorAdminOnly: "Error: Only admin can delete the workspace.",
+        errorPass: "Incorrect password.",
+        confirmAction: "Confirm"
       }
     };
 
@@ -159,9 +168,7 @@
             } else {
               await auth.signInAnonymously();
             }
-          } catch (err) {
-            console.error(err);
-          }
+          } catch (err) { console.error(err); }
         };
         initAuth();
 
@@ -224,7 +231,7 @@
       );
     }
 
-    // --- עמוד הבית ---
+    // --- עמוד הבית (עם סרגל החברות שלי) ---
     function HomePage({ user, profiles, onEnterWorkspace }) {
       const { t, theme } = useContext(AppContext);
       const [myWorkspaces, setMyWorkspaces] = useState([]);
@@ -233,6 +240,9 @@
       const [showCreateModal, setShowCreateModal] = useState(false);
       const [showJoinModal, setShowJoinModal] = useState(false);
       const [showProfileModal, setShowProfileModal] = useState(false);
+      
+      // משתנה שמנהל את חלון המחיקה המאובטחת
+      const [actionModal, setActionModal] = useState(null);
 
       const myProfile = profiles[user?.uid] || { displayName: `User ${user?.uid.substring(0,4)}`, avatar: null };
 
@@ -251,7 +261,6 @@
 
       return (
         <div className="flex h-full overflow-hidden">
-          {/* סרגל צד */}
           <div className="w-64 border-e shadow-sm flex flex-col z-10 dark:bg-slate-800 dark:border-slate-700 bg-white border-gray-200">
             <div className="p-6 border-b flex items-center gap-3 dark:bg-slate-900/50 dark:border-slate-700 bg-indigo-50">
               <div className="bg-indigo-600 p-2 rounded-lg text-white">
@@ -267,10 +276,14 @@
               ) : (
                 <ul className="space-y-1">
                   {myWorkspaces.map(wsName => (
-                    <li key={wsName}>
-                      <button onClick={() => { setSelectedWsName(wsName); setShowLoginModal(true); }} className="w-full text-start flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors text-sm font-medium dark:hover:bg-slate-700 dark:text-slate-300 hover:bg-gray-100 text-gray-700">
+                    <li key={wsName} className="flex items-center gap-1 group pr-1">
+                      <button onClick={() => { setSelectedWsName(wsName); setShowLoginModal(true); }} className="flex-1 text-start flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors text-sm font-medium dark:hover:bg-slate-700 dark:text-slate-300 hover:bg-gray-100 text-gray-700">
                         <span className="truncate">{wsName}</span>
-                        <span className="material-icons text-gray-400 text-sm">chevron_left</span>
+                      </button>
+                      
+                      {/* כפתור מחיקת חברה מהרשימה */}
+                      <button onClick={(e) => { e.stopPropagation(); setActionModal({wsName, actionType: 'remove_local'}); }} className="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors" title={t('removeLocalTitle')}>
+                        <span className="material-icons text-sm">delete_outline</span>
                       </button>
                     </li>
                   ))}
@@ -293,7 +306,6 @@
             </div>
           </div>
 
-          {/* תוכן מרכזי */}
           <div className="flex-1 overflow-y-auto p-6 md:p-12 relative flex flex-col dark:bg-slate-900 bg-indigo-50/30">
             <div className="max-w-5xl mx-auto w-full flex-1 flex flex-col justify-center">
               <div className="text-center mb-12">
@@ -329,11 +341,90 @@
           {showJoinModal && <JoinWorkspaceModal user={user} onClose={() => setShowJoinModal(false)} onSuccess={(ws) => { setShowJoinModal(false); onEnterWorkspace(ws); }} />}
           {showLoginModal && <WorkspaceLoginModal wsName={selectedWsName} user={user} onClose={() => setShowLoginModal(false)} onSuccess={(ws) => { setShowLoginModal(false); onEnterWorkspace(ws); }} />}
           {showProfileModal && <ProfileModal user={user} profiles={profiles} onClose={() => setShowProfileModal(false)} />}
+          
+          {/* מודל המחיקה המאובטחת */}
+          {actionModal && <WorkspaceActionModal user={user} wsName={actionModal.wsName} actionType={actionModal.actionType} onClose={() => setActionModal(null)} onSuccess={() => setActionModal(null)} />}
         </div>
       );
     }
 
-    // --- מודלים (חלונות קופצים) ---
+    // --- מודל המחיקה המאובטחת החדש ---
+    function WorkspaceActionModal({ wsName, actionType, user, onClose, onSuccess }) {
+      const { t } = useContext(AppContext);
+      const [pass, setPass] = useState('');
+      const [err, setErr] = useState('');
+      const [load, setLoad] = useState(false);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        setLoad(true); setErr('');
+        try {
+          const wsRef = db.doc(`artifacts/${appId}/public/data/workspaces/${wsName}`);
+          const wsSnap = await wsRef.get();
+          
+          if (wsSnap.exists) {
+            if (wsSnap.data().password !== pass) {
+              setErr(t('errorPass'));
+              setLoad(false);
+              return;
+            }
+            if (actionType === 'delete_global' && wsSnap.data().creatorId !== user.uid) {
+               setErr(t('errorAdminOnly'));
+               setLoad(false);
+               return;
+            }
+          } else if (actionType === 'delete_global') {
+             setErr("החברה לא נמצאה.");
+             setLoad(false);
+             return;
+          }
+
+          // במידה והסיסמה נכונה, מבצעים את הפעולה:
+          if (actionType === 'delete_global') {
+             await wsRef.delete(); // מחיקת החברה כולה מהמסד
+          }
+
+          // בכל מקרה, מסירים את החברה מהרשימה האישית של המשתמש
+          const pRef = db.doc(`artifacts/${appId}/users/${user.uid}/profile/data`);
+          const pSnap = await pRef.get();
+          if (pSnap.exists && pSnap.data().savedWorkspaces) {
+             const saved = pSnap.data().savedWorkspaces;
+             await pRef.set({savedWorkspaces: saved.filter(id => id !== wsName)}, {merge:true});
+          }
+
+          onSuccess();
+        } catch(error) {
+          setErr("אירעה שגיאה בשרת");
+          setLoad(false);
+        }
+      };
+
+      const title = actionType === 'delete_global' ? t('deleteGlobalTitle') : t('removeLocalTitle');
+      const desc = actionType === 'delete_global' ? t('deleteGlobalDesc') : t('removeLocalDesc');
+
+      return (
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="rounded-2xl w-full max-w-sm p-6 shadow-2xl relative dark:bg-slate-800 bg-white border-t-4 border-red-500">
+            <button onClick={onClose} className="absolute top-4 start-4 text-gray-400 hover:text-gray-600"><span className="material-icons">close</span></button>
+            <div className="text-center mb-4 text-red-500"><span className="material-icons text-5xl">warning_amber</span></div>
+            <h3 className="text-xl font-bold mb-2 text-center text-red-600 dark:text-red-400">{title}</h3>
+            <p className="text-sm text-center mb-6 text-gray-600 dark:text-gray-300">
+               {desc} <br/><b className="text-gray-800 dark:text-white mt-2 block bg-gray-100 dark:bg-slate-700 p-2 rounded-lg">{wsName}</b>
+            </p>
+            <form onSubmit={handleSubmit} className="space-y-4 text-center">
+              <input type="password" autoFocus value={pass} onChange={e=>setPass(e.target.value)} placeholder={t('password')} required className="w-full px-4 py-2 border rounded-xl dark:bg-slate-700 dark:border-slate-600 dark:text-white text-center tracking-widest outline-none focus:ring-2 focus:ring-red-500" />
+              {err && <p className="text-red-500 font-bold text-sm bg-red-50 dark:bg-red-900/30 p-2 rounded-lg">{err}</p>}
+              <div className="flex gap-2">
+                <button type="button" onClick={onClose} className="w-1/3 font-bold rounded-xl py-2 bg-gray-100 hover:bg-gray-200 dark:bg-slate-700 dark:hover:bg-slate-600">{t('cancel')}</button>
+                <button type="submit" disabled={load} className="w-2/3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl py-2 shadow-md">{load ? t('loading') : t('confirmAction')}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // --- חלונות קופצים (מודלים קיימים) ---
     function ProfileModal({ user, profiles, onClose }) {
       const { t, lang, setLang, theme, setTheme } = useContext(AppContext);
       const existingProfile = profiles[user.uid] || { displayName: '' };
@@ -517,13 +608,21 @@
     function WorkspaceView({ user, profiles, workspace, onBack }) {
       const { t } = useContext(AppContext);
       const [activeTab, setActiveTab] = useState('files');
+      const [wsData, setWsData] = useState(workspace);
+      const [actionModal, setActionModal] = useState(null);
       
       useEffect(() => {
         db.doc(`artifacts/${appId}/public/data/ws_${workspace.id}_members/${user.uid}`).set({ uid: user.uid, lastActive: Date.now() }, { merge: true });
-      }, [workspace.id, user]);
+        
+        const unsub = db.doc(`artifacts/${appId}/public/data/workspaces/${workspace.id}`).onSnapshot(docSnap => {
+          if(!docSnap.exists) onBack();
+          else setWsData({id: docSnap.id, ...docSnap.data()});
+        });
+        return () => unsub();
+      }, [workspace.id, user, onBack]);
 
       const handleSystemNotification = async (text) => {
-        await db.collection(`artifacts/${appId}/public/data/ws_${workspace.id}_chat`).add({ text, senderId: user.uid, isSystem: true, createdAt: Date.now() });
+        await db.collection(`artifacts/${appId}/public/data/ws_${wsData.id}_chat`).add({ text, senderId: user.uid, isSystem: true, createdAt: Date.now() });
       };
 
       return (
@@ -531,25 +630,33 @@
           <header className="shadow-sm border-b px-4 py-3 flex justify-between items-center z-10 dark:bg-slate-800 dark:border-slate-700 bg-white">
             <div className="flex items-center gap-4">
               <button onClick={onBack} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-slate-700"><span className="material-icons">home</span></button>
-              <div className="flex items-center gap-3 border-s ps-4">
-                <div className="bg-indigo-100 p-2 rounded-lg text-indigo-700 dark:bg-indigo-900/50"><span className="material-icons">business</span></div>
-                <h1 className="text-lg font-bold">{workspace.displayName || workspace.name}</h1>
+              <div className="flex items-center gap-3 border-s ps-4 dark:border-slate-700">
+                <div className="bg-indigo-100 p-2 rounded-lg text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300"><span className="material-icons">business</span></div>
+                <h1 className="text-lg font-bold">{wsData.displayName || wsData.name}</h1>
               </div>
             </div>
+            
+            {wsData.creatorId === user.uid && (
+              <button onClick={() => setActionModal({wsName: wsData.name, actionType: 'delete_global'})} className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 transition-colors font-medium text-sm">
+                <span className="material-icons text-sm">delete_forever</span> <span className="hidden sm:inline">{t('delete')}</span>
+              </button>
+            )}
           </header>
 
           <div className="flex-1 flex overflow-hidden">
-            <div className="md:hidden flex flex-col border-e w-16 items-center py-4 gap-6 z-20 dark:bg-slate-800 bg-white">
-               <button onClick={() => setActiveTab('files')} className={`p-3 rounded-xl ${activeTab==='files'?'bg-indigo-100 text-indigo-600':'text-gray-500'}`}><span className="material-icons">folder</span></button>
-               <button onClick={() => setActiveTab('chat')} className={`p-3 rounded-xl ${activeTab==='chat'?'bg-indigo-100 text-indigo-600':'text-gray-500'}`}><span className="material-icons">chat</span></button>
+            <div className="md:hidden flex flex-col border-e w-16 items-center py-4 gap-6 z-20 dark:bg-slate-800 bg-white dark:border-slate-700">
+               <button onClick={() => setActiveTab('files')} className={`p-3 rounded-xl ${activeTab==='files'?'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50':'text-gray-500'}`}><span className="material-icons">folder</span></button>
+               <button onClick={() => setActiveTab('chat')} className={`p-3 rounded-xl ${activeTab==='chat'?'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/50':'text-gray-500'}`}><span className="material-icons">chat</span></button>
             </div>
             <div className={`flex-1 flex-col ${activeTab === 'files' ? 'flex' : 'hidden md:flex'} h-full relative`}>
-              <FileExplorer user={user} workspace={workspace} profiles={profiles} onUploadSuccess={handleSystemNotification} />
+              <FileExplorer user={user} workspace={wsData} profiles={profiles} onUploadSuccess={handleSystemNotification} />
             </div>
-            <div className={`w-full md:w-[400px] border-s flex-col ${activeTab === 'chat' ? 'flex' : 'hidden md:flex'} h-full shadow-lg dark:bg-slate-800 bg-white`}>
-              <ChatArea user={user} workspace={workspace} profiles={profiles} />
+            <div className={`w-full md:w-[400px] border-s flex-col ${activeTab === 'chat' ? 'flex' : 'hidden md:flex'} h-full shadow-lg dark:bg-slate-800 bg-white dark:border-slate-700`}>
+              <ChatArea user={user} workspace={wsData} profiles={profiles} />
             </div>
           </div>
+          
+          {actionModal && <WorkspaceActionModal user={user} wsName={actionModal.wsName} actionType={actionModal.actionType} onClose={() => setActionModal(null)} onSuccess={() => { setActionModal(null); onBack(); }} />}
         </div>
       );
     }
@@ -597,7 +704,7 @@
       return (
         <div className="flex-1 flex flex-col p-6 overflow-y-auto">
           <div className="flex justify-between items-center mb-6">
-            <div className="flex items-center gap-2 font-bold px-4 py-2 rounded-xl shadow-sm border bg-white dark:bg-slate-800">
+            <div className="flex items-center gap-2 font-bold px-4 py-2 rounded-xl shadow-sm border bg-white dark:bg-slate-800 dark:border-slate-700">
               <span className="material-icons text-indigo-400">folder</span>
               {currentPath.map((crumb, idx) => (
                 <React.Fragment key={crumb.id}>
@@ -607,7 +714,7 @@
               ))}
             </div>
             <div className="flex gap-2">
-              <button onClick={() => setShowCreateFolder(true)} className="border px-4 py-2 rounded-lg font-medium flex items-center gap-2 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700">
+              <button onClick={() => setShowCreateFolder(true)} className="border px-4 py-2 rounded-lg font-medium flex items-center gap-2 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 dark:border-slate-600">
                 <span className="material-icons text-sm">create_new_folder</span>
               </button>
               <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" />
@@ -619,7 +726,7 @@
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
             {displayedItems.map(item => (
-              <div key={item.id} className="p-4 rounded-xl shadow-sm border bg-white dark:bg-slate-800 hover:border-indigo-400 flex flex-col relative group">
+              <div key={item.id} className="p-4 rounded-xl shadow-sm border bg-white dark:bg-slate-800 dark:border-slate-700 hover:border-indigo-400 flex flex-col relative group">
                 <div onClick={() => item.isFolder ? setCurrentPath([...currentPath, {id: item.id, name: item.name}]) : null} className={`flex justify-center mb-3 ${item.isFolder ? 'cursor-pointer' : ''}`}>
                   {item.isFolder ? <span className="material-icons text-6xl text-indigo-300">folder</span> : 
                    item.type?.includes('image') ? <img src={item.data} className="w-16 h-16 rounded object-cover" /> :
@@ -639,7 +746,7 @@
                <div className="p-6 rounded-2xl w-full max-w-sm bg-white dark:bg-slate-800">
                   <h3 className="font-bold mb-4">{t('newFolder')}</h3>
                   <form onSubmit={handleCreateFolder}>
-                     <input name="folder" autoFocus required className="w-full border px-4 py-2 rounded-xl mb-4 dark:bg-slate-700" />
+                     <input name="folder" autoFocus required className="w-full border px-4 py-2 rounded-xl mb-4 dark:bg-slate-700 dark:border-slate-600 outline-none" />
                      <button type="submit" className="w-full bg-indigo-600 text-white py-2 rounded-xl">{t('create')}</button>
                   </form>
                </div>
@@ -649,63 +756,177 @@
       );
     }
 
-    // --- צ'אט ---
+    // --- צ'אט והודעות פרטיות ---
     function ChatArea({ user, workspace, profiles }) {
-      const { t } = useContext(AppContext);
+      const { t, lang } = useContext(AppContext);
+      const [viewMode, setViewMode] = useState('group'); // 'group', 'members', 'dm'
+      const [dmUser, setDmUser] = useState(null);
       const [messages, setMessages] = useState([]);
       const [newMessage, setNewMessage] = useState('');
+      const [membersList, setMembersList] = useState([]);
       const endRef = useRef(null);
+      const fileInputRef = useRef(null);
 
       useEffect(() => {
-        const unsub = db.collection(`artifacts/${appId}/public/data/ws_${workspace.id}_chat`)
-          .onSnapshot(snap => {
+        const unsub = db.collection(`artifacts/${appId}/public/data/ws_${workspace.id}_members`).onSnapshot(snap => {
+          setMembersList(snap.docs.map(d => d.data().uid));
+        });
+        return () => unsub();
+      }, [workspace.id]);
+
+      useEffect(() => {
+        if (viewMode === 'members') return;
+        let collName = `ws_${workspace.id}_chat`;
+        if (viewMode === 'dm' && dmUser) {
+           const sorted = [user.uid, dmUser].sort();
+           collName = `ws_${workspace.id}_dm_${sorted[0]}_${sorted[1]}`;
+        }
+        
+        const unsub = db.collection(`artifacts/${appId}/public/data/${collName}`).onSnapshot(snap => {
             const msgs = snap.docs.map(d => ({id: d.id, ...d.data()})).sort((a,b)=>a.createdAt-b.createdAt);
             setMessages(msgs);
             setTimeout(() => endRef.current?.scrollIntoView(), 100);
-          });
+        });
         return () => unsub();
-      }, [workspace.id]);
+      }, [workspace.id, viewMode, dmUser, user.uid]);
 
       const handleSend = async (e) => {
         e.preventDefault();
         if(!newMessage.trim()) return;
         const txt = newMessage; setNewMessage('');
-        await db.collection(`artifacts/${appId}/public/data/ws_${workspace.id}_chat`).add({text: txt, senderId: user.uid, createdAt: Date.now()});
+        
+        let collName = `ws_${workspace.id}_chat`;
+        if (viewMode === 'dm' && dmUser) {
+           const sorted = [user.uid, dmUser].sort();
+           collName = `ws_${workspace.id}_dm_${sorted[0]}_${sorted[1]}`;
+        }
+        await db.collection(`artifacts/${appId}/public/data/${collName}`).add({text: txt, senderId: user.uid, createdAt: Date.now()});
       };
+
+      const handleChatFileSelect = (e) => {
+        const file = e.target.files[0];
+        if(!file) return;
+        if(file.size > 500 * 1024) return alert("Max size 500KB");
+        
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          let collName = `ws_${workspace.id}_chat`;
+          if (viewMode === 'dm' && dmUser) {
+             const sorted = [user.uid, dmUser].sort();
+             collName = `ws_${workspace.id}_dm_${sorted[0]}_${sorted[1]}`;
+          }
+          await db.collection(`artifacts/${appId}/public/data/${collName}`).add({
+            text: file.name,
+            fileData: ev.target.result,
+            isImage: file.type.includes('image'),
+            senderId: user.uid,
+            createdAt: Date.now()
+          });
+          e.target.value = null;
+        };
+        reader.readAsDataURL(file);
+      };
+
+      const getProfileName = (uid) => profiles[uid]?.displayName || 'User';
+      const getProfileAvatar = (uid) => profiles[uid]?.avatar;
 
       return (
         <div className="flex flex-col h-full bg-white dark:bg-slate-800">
-          <div className="p-4 border-b dark:border-slate-700 bg-gray-50 dark:bg-slate-900/50">
-             <div className="font-bold text-center text-indigo-700 dark:text-indigo-300 flex items-center justify-center gap-2">
-               <span className="material-icons">chat</span> {t('group')}
-             </div>
-          </div>
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {messages.map(msg => {
-              const isMe = msg.senderId === user.uid;
-              if (msg.isSystem) return <div key={msg.id} className="text-center text-xs text-indigo-500 font-bold bg-indigo-50 dark:bg-indigo-900/30 py-1 rounded-full">{profiles[msg.senderId]?.displayName || 'User'} {msg.text}</div>
-              return (
-                <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[80%] px-4 py-2 rounded-2xl ${isMe ? 'bg-indigo-600 text-white' : 'bg-gray-100 dark:bg-slate-700'}`}>
-                    {!isMe && <div className="text-[10px] text-gray-500 font-bold mb-1">{profiles[msg.senderId]?.displayName}</div>}
-                    <div className="text-sm whitespace-pre-wrap">{msg.text}</div>
-                  </div>
+          
+          <div className="p-3 border-b dark:border-slate-700 bg-gray-50 dark:bg-slate-900/50">
+             {viewMode === 'dm' ? (
+                <div className="flex items-center gap-3">
+                   <button onClick={()=>setViewMode('members')} className="p-1 rounded text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-slate-700"><span className="material-icons">{lang === 'he' ? 'arrow_forward' : 'arrow_back'}</span></button>
+                   <div className="flex items-center gap-2">
+                     {getProfileAvatar(dmUser) ? <img src={getProfileAvatar(dmUser)} className="w-8 h-8 rounded-full object-cover" /> : <span className="material-icons text-gray-400 text-3xl">account_circle</span>}
+                     <div>
+                        <h3 className="font-bold text-sm leading-tight">{getProfileName(dmUser)}</h3>
+                        <p className="text-[10px] text-indigo-400 font-bold">{t('dm')}</p>
+                     </div>
+                   </div>
                 </div>
-              );
-            })}
-            <div ref={endRef}></div>
+             ) : (
+                <div className="flex bg-gray-200 dark:bg-slate-700 rounded-xl p-1">
+                   <button onClick={() => setViewMode('group')} className={`flex-1 py-1.5 text-sm font-bold rounded-lg flex justify-center items-center gap-1 ${viewMode==='group'?'bg-white dark:bg-slate-600 text-indigo-700 dark:text-indigo-300 shadow-sm':'text-gray-500'}`}>
+                     <span className="material-icons text-sm">chat</span> {t('group')}
+                   </button>
+                   <button onClick={() => setViewMode('members')} className={`flex-1 py-1.5 text-sm font-bold rounded-lg flex justify-center items-center gap-1 ${viewMode==='members'?'bg-white dark:bg-slate-600 text-indigo-700 dark:text-indigo-300 shadow-sm':'text-gray-500'}`}>
+                     <span className="material-icons text-sm">group</span> {t('members')}
+                   </button>
+                </div>
+             )}
           </div>
-          <div className="p-3 border-t dark:border-slate-700">
-            <form onSubmit={handleSend} className="flex gap-2">
-              <input type="text" value={newMessage} onChange={e=>setNewMessage(e.target.value)} className="flex-1 rounded-full px-4 border dark:bg-slate-700 outline-none" placeholder={t('typeMsg')} />
-              <button type="submit" className="bg-indigo-600 text-white rounded-full w-10 h-10 flex items-center justify-center"><span className="material-icons text-sm">send</span></button>
-            </form>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            {viewMode === 'members' ? (
+               <div className="space-y-2">
+                  <h3 className="text-xs font-bold text-gray-400 uppercase mb-3 px-2">{t('members')} ({membersList.length})</h3>
+                  {membersList.map(uid => (
+                     <div key={uid} onClick={() => { if(uid !== user.uid) { setDmUser(uid); setViewMode('dm'); } }} className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${uid !== user.uid ? 'cursor-pointer hover:border-indigo-400 dark:border-slate-700 dark:hover:border-indigo-500' : 'opacity-70 dark:border-slate-800'}`}>
+                        {getProfileAvatar(uid) ? <img src={getProfileAvatar(uid)} className="w-10 h-10 rounded-full object-cover" /> : <span className="material-icons text-gray-400 text-4xl">account_circle</span>}
+                        <div className="flex-1">
+                           <span className="font-bold text-sm block">{getProfileName(uid)}</span>
+                           {uid === workspace.creatorId && <span className="text-[10px] bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300 px-1.5 rounded font-bold">{t('admin')}</span>}
+                           {uid === user.uid && <span className="text-[10px] bg-gray-100 dark:bg-slate-700 px-1.5 rounded mx-1">{t('me')}</span>}
+                        </div>
+                        {uid !== user.uid && <span className="material-icons text-indigo-400 opacity-50">chat</span>}
+                     </div>
+                  ))}
+               </div>
+            ) : (
+               <>
+                 {messages.map((msg, idx) => {
+                   const isMe = msg.senderId === user.uid;
+                   if (msg.isSystem) return <div key={msg.id} className="text-center text-xs text-indigo-500 dark:text-indigo-300 font-bold bg-indigo-50 dark:bg-indigo-900/30 py-1 rounded-full">{profiles[msg.senderId]?.displayName || 'User'} {msg.text}</div>
+                   
+                   return (
+                     <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+                       <div className={`max-w-[80%] px-4 py-2.5 rounded-2xl ${isMe ? 'bg-indigo-600 text-white rounded-br-sm' : 'bg-gray-100 dark:bg-slate-700 dark:text-white rounded-bl-sm'}`}>
+                         {!isMe && <div className="text-[10px] text-gray-400 font-bold mb-1">{getProfileName(msg.senderId)}</div>}
+                         
+                         {msg.fileData ? (
+                            <div className="mt-1">
+                              {msg.isImage ? 
+                                <img src={msg.fileData} className="w-40 rounded-lg shadow-sm mb-1" /> :
+                                <div className="flex items-center gap-2 bg-black/10 dark:bg-white/10 p-2 rounded-lg mb-1">
+                                   <span className="material-icons text-sm">insert_drive_file</span>
+                                   <span className="text-xs font-bold truncate">{msg.text}</span>
+                                </div>
+                              }
+                              <a href={msg.fileData} download={msg.text} className="text-[10px] underline font-bold flex items-center gap-1 opacity-80 hover:opacity-100"><span className="material-icons" style={{fontSize: '12px'}}>download</span> הורד קובץ</a>
+                            </div>
+                         ) : (
+                            <div className="text-sm whitespace-pre-wrap">{msg.text}</div>
+                         )}
+                         <div className={`text-[9px] mt-1 ${isMe ? 'text-indigo-200' : 'text-gray-400'} text-end`}>{new Date(msg.createdAt).toLocaleTimeString()}</div>
+                       </div>
+                     </div>
+                   );
+                 })}
+                 <div ref={endRef}></div>
+               </>
+            )}
           </div>
+
+          {viewMode !== 'members' && (
+             <div className="p-3 border-t dark:border-slate-700">
+               <form onSubmit={handleSend} className="flex gap-2 items-center">
+                 <input type="file" ref={fileInputRef} onChange={handleChatFileSelect} className="hidden" />
+                 
+                 <button type="button" onClick={() => fileInputRef.current.click()} className="p-2 text-gray-400 hover:text-indigo-500 transition-colors" title="צרף קובץ">
+                   <span className="material-icons">attach_file</span>
+                 </button>
+                 
+                 <input type="text" value={newMessage} onChange={e=>setNewMessage(e.target.value)} className="flex-1 rounded-full px-4 py-2 border dark:bg-slate-700 dark:border-slate-600 outline-none focus:border-indigo-500" placeholder={t('typeMsg')} />
+                 
+                 <button type="submit" disabled={!newMessage.trim()} className="bg-indigo-600 disabled:bg-gray-400 text-white rounded-full w-10 h-10 flex items-center justify-center"><span className="material-icons text-sm rtl:rotate-180">send</span></button>
+               </form>
+             </div>
+          )}
         </div>
       );
     }
 
-    // ציור האפליקציה למסך
     const root = ReactDOM.createRoot(document.getElementById('root'));
     root.render(<App />);
   </script>
